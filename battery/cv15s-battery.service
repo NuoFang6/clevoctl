@@ -1,0 +1,12 @@
+[Unit]
+Description=Clevo CV15S battery monitor and low voltage alerts
+
+[Service]
+ExecStart=/usr/bin/python3 -I "%h/.local/libexec/clevoctl/battery-monitor.py"
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

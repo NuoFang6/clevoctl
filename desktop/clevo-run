@@ -1,0 +1,68 @@
+#!/usr/bin/python3 -I
+"""A foreground application profile, without polling the process table."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+
+CLI = Path(__file__).resolve().with_name('clevoctl')
+
+
+def request(*args):
+    return json.loads(subprocess.check_output([CLI, *args], timeout=5))
+
+
+def run(profile, command):
+    before = request('status', '--json')
+    if before.get('backend') != 'native' or before.get('fault'):
+        raise RuntimeError('独立后台不可用或处于保护状态')
+    if before['profile'] == profile:
+        return subprocess.call(command)
+    old = before['profile']
+    if before.get('hold') or before.get('fan_override') == 'auto':
+        raise RuntimeError('已手动交还固件，请先确认并恢复方案再进行应用联动')
+    active = request('profile', 'set', profile)
+    try:
+        if active.get('fault') or active['profile'] != profile:
+            raise RuntimeError('目标方案未确认')
+        with subprocess.Popen(command) as child:
+            # Terminal interrupts already reach the foreground process group.
+            signal.signal(signal.SIGINT, lambda *_: None)
+            signal.signal(signal.SIGTERM, lambda *_: child.terminate())
+            return child.wait()
+    finally:
+        now = request('status', '--json')
+        if (not now.get('fault') and not now.get('follow') and not now.get('hold')
+                and now.get('profile') == profile and now.get('fan') == active['fan']
+                and now['battery']['ac'] == before['battery']['ac']):
+            if before['follow']:
+                request('profile', 'follow')
+            else:
+                request('profile', 'set', old)
+        else:
+            print('电源或控制状态已改变，保留当前策略。', file=sys.stderr)
+
+
+def main():
+    if len(sys.argv) < 4 or sys.argv[2] != '--':
+        print('用法：clevo-run 方案 -- 前台程序 [参数…]', file=sys.stderr)
+        return 2
+    if os.getuid() == 0 or not os.environ.get('XDG_RUNTIME_DIR'):
+        raise RuntimeError('请在普通用户桌面会话中运行')
+    with (Path(os.environ['XDG_RUNTIME_DIR']) / 'clevo-run.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError('已有应用正在使用临时方案') from None
+        return run(sys.argv[1], sys.argv[3:])
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as error:
+        print(f'clevo-run: {error}', file=sys.stderr)
+        sys.exit(1)

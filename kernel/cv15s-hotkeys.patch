@@ -1,0 +1,55 @@
+--- a/clevo_keyboard.h
++++ b/clevo_keyboard.h
+@@ -100,6 +100,8 @@
+ 
+ 	// Only used to put ev bits
+ 	{ KE_KEY,	0xffff,				{ KEY_F6 } },
++	{ KE_KEY,	0xffff,				{ KEY_F7 } },
++	{ KE_KEY,	0xffff,				{ KEY_F8 } },
+ 	{ KE_KEY,	0xffff,				{ KEY_LEFTALT } },
+ 	{ KE_KEY,	0xffff,				{ KEY_LEFTMETA } },
+ 
+@@ -271,14 +273,14 @@
+ module_param_cb(kbd_backlight_mode, &param_ops_mode_ops, &param_kbd_backlight_mode, S_IRUSR);
+ MODULE_PARM_DESC(kbd_backlight_mode, "Set the keyboard backlight mode");
+ 
+-static void clevo_send_cc_combo(void)
++static void clevo_send_cc_combo(unsigned int key)
+ {
+ 	// Special key combination. Opens TCC by default when installed.
+ 	input_report_key(clevo_keyboard_driver.input_device, KEY_LEFTMETA, 1);
+ 	input_report_key(clevo_keyboard_driver.input_device, KEY_LEFTALT, 1);
+-	input_report_key(clevo_keyboard_driver.input_device, KEY_F6, 1);
++	input_report_key(clevo_keyboard_driver.input_device, key, 1);
+ 	input_sync(clevo_keyboard_driver.input_device);
+-	input_report_key(clevo_keyboard_driver.input_device, KEY_F6, 0);
++	input_report_key(clevo_keyboard_driver.input_device, key, 0);
+ 	input_report_key(clevo_keyboard_driver.input_device, KEY_LEFTALT, 0);
+ 	input_report_key(clevo_keyboard_driver.input_device, KEY_LEFTMETA, 0);
+ 	input_sync(clevo_keyboard_driver.input_device);
+@@ -292,13 +294,23 @@
+ 
+ 	TUXEDO_DEBUG("Clevo event: %0#6x\n", event);
+ 
++	/* CV15S: forward launcher and lighting keys without cycling RGB first. */
++	if ((key_event == 0x95 || key_event == CLEVO_EVENT_KB_LEDS_CYCLE_MODE) &&
++	    dmi_match(DMI_SYS_VENDOR, "HASEE Computer") &&
++	    dmi_match(DMI_PRODUCT_NAME, "CV15S") && dmi_match(DMI_BOARD_NAME, "CV15S") &&
++	    dmi_match(DMI_BIOS_VERSION, "1.07.17THZX5") &&
++	    clevo_keyboard_driver.input_device) {
++		clevo_send_cc_combo(key_event == 0x95 ? KEY_F7 : KEY_F8);
++		return;
++	}
++
+ 	switch (key_event) {
+ 		case CLEVO_EVENT_GAUGE_KEY:
+-			clevo_send_cc_combo();
++			clevo_send_cc_combo(KEY_F6);
+ 			break;
+ 		case CLEVO_EVENT_KB_LEDS_CYCLE_MODE:
+ 			if (clevo_leds_get_backlight_type() == CLEVO_KB_BACKLIGHT_TYPE_FIXED_COLOR) {
+-				clevo_send_cc_combo();
++				clevo_send_cc_combo(KEY_F6);
+ 			} else {
+ 				set_next_color_whole_kb();
+ 			}

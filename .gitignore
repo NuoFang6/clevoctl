@@ -1,0 +1,11 @@
+/# Rust and local build output
+target/
+
+# Local launcher/runtime data
+.hmcl/
+
+# Editor and OS metadata
+.vscode/
+.idea/
+*.swp
+.DS_Store

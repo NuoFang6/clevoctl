@@ -1,0 +1,25 @@
+[Desktop Entry]
+Name=Clevo Control Center
+Name[zh_CN]=Clevo 控制中心
+Comment=CV15S hardware and thermal controls
+Exec="@PREFIX@/bin/clevo-panel"
+Icon=clevo-panel
+Type=Application
+Categories=Settings;HardwareSettings;
+Terminal=false
+Actions=Cycle;Follow;Auto;
+
+[Desktop Action Cycle]
+Name=Next firmware mode
+Name[zh_CN]=切换下一固件档
+Exec="@PREFIX@/bin/clevoctl" profile cycle
+
+[Desktop Action Follow]
+Name=Follow AC / battery
+Name[zh_CN]=恢复电源联动
+Exec="@PREFIX@/bin/clevoctl" profile follow
+
+[Desktop Action Auto]
+Name=Return cooling to firmware
+Name[zh_CN]=交还固件散热
+Exec="@PREFIX@/bin/clevoctl" fan auto

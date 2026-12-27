@@ -1,0 +1,14 @@
+[Unit]
+Description=Release Clevo cooling before sleep and reacquire after resume
+Before=sleep.target
+StopWhenUnneeded=yes
+ConditionPathExists=/run/clevoctl/control
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/systemctl stop clevoctl.service
+ExecStop=/usr/bin/systemctl start clevoctl.service
+
+[Install]
+WantedBy=sleep.target
